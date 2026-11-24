@@ -1127,8 +1127,9 @@ veepooFeature.veepooBlePasswordCheckManager(data);
 
 **第四包**
 
-| bloodComponentType         | 血液成分（0 无；1 血脂+尿酸；2 有）        |
+| 字段                       | 含义                                       |
 | -------------------------- | ------------------------------------------ |
+| bloodComponentType         | 血液成分（0 无；1 血脂+尿酸；2 有）        |
 | bodyCompositionType        | 身体成分（0 无；1 有）                     |
 | worldClockType             | 世界时钟                                   |
 | bodyTemperatureAlarmType   | 体温报警（0 无；1 有过高过低提醒）         |
@@ -1139,6 +1140,7 @@ veepooFeature.veepooBlePasswordCheckManager(data);
 | alDialType                 | AI 表盘（0 无；1 非大陆；2 大陆）          |
 | distanceAndCalorieType     | 距离与卡路里目标                           |
 | videoDialType              | 视频表盘                                   |
+| b3AutoTestFeatureType      | b3自动测量功能（0 不支持；1 支持）         |
 | photoAlbumPhotosType       | 相册相片（0 不支持；1 支持）               |
 | 4GFeatureType              | 4G（0 不支持；1 支持）                     |
 | electronicBusinessCardType | 电子名片（与钱包/名片互斥）                |
@@ -1708,6 +1710,8 @@ veepooFeature.veepooReadStepCalorieDistanceManager(data);
 ### 9.8 天气功能(type=10)
 
 > 具体的实现请参考给出demo中的实现
+
+是否支持天气功能，请查看**功能汇总**中**第二包：weatherFunctionType** 字段数据
 
 #### 9.8.1 读取手环天气开关状态信息(type=10)
 
@@ -3649,6 +3653,8 @@ veepooFeature.veepooSendSixBloodGlucoseCalibrateValueDataManager(data);
 
 ### 9.19 提醒类功能(type=23 / 24 / 25 / 26 / 19)
 
+手环**功能汇总**的**健康功能提醒**（第一包：healthTipsType）字段，当字段等于1，久坐功能需要在单独的接口获取，当字段等于2，久坐功能集成到健康功能提醒
+
 #### 9.19.1 久坐功能提醒(type=23)
 
 **前提**
@@ -3656,7 +3662,7 @@ veepooFeature.veepooSendSixBloodGlucoseCalibrateValueDataManager(data);
 设备已连接，且设备支持久坐提醒功能
 
 
-本接口无标志位判断设备是否支持久坐，要判断设备是否支持久坐，可以使用接口读取一遍信息，如果触发失败，则表示设备不支持本接口，需要到**健康提醒接口**获取
+如果调用接口触发失败，且手环的**功能汇总**的第一包**健康提醒**（healthTipsType）字段为**2**，则表示设备不支持本接口，需要到**健康提醒接口**进行设置
 
 **接口**
 
@@ -3717,8 +3723,6 @@ veepooFeature.veepooSendSetupSedentaryToastTimeDataManager(data)
 
 #### 9.19.2 健康功能提醒(type=26)
 
-手环功能汇总的健康功能提醒字段，当字段等于1，久坐功能需要在单独的接口获取，当字段等于2，久坐功能集成到健康功能提醒
-
 **注意**
 
 在使用此接口之前一定要确认在功能汇总返回的数据中，字段**healthTipsType**的数据，如果字段为**1**，则不支持当前的健康功能提醒接口，就只能使用久坐功能的接口；如果字段为**2**，就可以使用此接口。
@@ -3735,14 +3739,14 @@ veepooSendHealthToastFeatureDataManager
 
 **传入参数**
 
-| 参数          | 类型   | 备注                              |
-| ------------- | ------ | --------------------------------- |
-| switch        | string | 开关 start 开启 stop关闭 read读取 |
-| startTime     | string | 开始时间                          |
-| endTime       | string | 结束时间                          |
-| intervalTime  | number | 间隔时间                          |
-| deviceControl | string | 控制 setup设置 read 读取          |
-| deviceType    | string | 功能类型： 久坐 喝水              |
+| 参数          | 类型   | 备注                               |
+| ------------- | ------ | ---------------------------------- |
+| switch        | string | 开关  start 开启 stop关闭 read读取 |
+| startTime     | string | 开始时间                           |
+| endTime       | string | 结束时间                           |
+| intervalTime  | number | 间隔时间                           |
+| deviceControl | string | 控制 setup设置 read 读取           |
+| deviceType    | string | 功能类型： 久坐 喝水               |
 
 **使用示例**
 
@@ -3784,7 +3788,7 @@ veepooFeature.veepooSendHealthToastFeatureDataManager(data);
       endTime: '12:40',// 结束时间
       deviceType:'久坐',// 功能类型
       intervalTime:30,//间隔时间
-      deviceSwitch:stop//开关
+      deviceSwitch: stop//开关
   }
 }
 ```
@@ -4594,17 +4598,17 @@ veepooFeature.veepooSendSwitchCustomBGUIDialManager(data)
 
 ##### 9.26.1.2 设置自定义背景样式(type=46)
 
-前提
+**前提**
 
 设备已连接
 
-接口
+**接口**
 
 ```typescript
 veepooSendSetupCustomBackgroundDialDataManager
 ```
 
-参数
+**参数**
 
 | 参数               | 类型          | 备注           |
 | ------------------ | ------------- | -------------- |
@@ -4614,7 +4618,7 @@ veepooSendSetupCustomBackgroundDialDataManager
 | isDefaultBg        | string        | 是否为默认背景 |
 | isDefaultBg        | Array<number> | 文字颜色       |
 
-使用示例
+**使用示例**
 
 ```js
 import { veepooFeature } from '../../miniprogram_dist/index'
@@ -4628,7 +4632,7 @@ let value = {
 veepooFeature.veepooSendSetupCustomBackgroundDialDataManager(value)
 ```
 
-回调
+**回调**
 
 ```typescript
 {
@@ -4655,7 +4659,7 @@ veepooFeature.veepooSendSetupCustomBackgroundDialDataManager(value)
 
 设备已连接
 
-接口
+**接口**
 
 ```
 veepooSendReadCustomBackgroundDailManager
@@ -4677,7 +4681,7 @@ let data = {
 veepooFeature.veepooSendReadCustomBackgroundDailManager(data)
 ```
 
-回调
+**回调**
 
 ```typescript
 {
@@ -4741,16 +4745,18 @@ veepooSendGetCustomDialInfoManage
 
 **传入参数**
 
-| 参数 | 类型   | 备注                         |
-| ---- | ------ | ---------------------------- |
-| type | number | 1 表盘市场  2 自定义背景表盘 |
+这里的` type`值，建议搭配` veepooSendReadCustomBackgroundDailManager`接口返回的**customDialType**字段返回数据进行调用。
+
+| 参数 | 类型   | 备注     |
+| ---- | ------ | -------- |
+| type | number | 屏幕类型 |
 
 **使用示例**
 
 ```typescript
 import { veepooBle, veepooFeature } from '../../miniprogram_dist/index'
 let value = {
-  type// 表盘类型
+  type: 61// 屏幕类型
 }
 veepooFeature.veepooSendGetCustomDialInfoManager(value, function (e: any) {})
 ```
@@ -4759,9 +4765,10 @@ veepooFeature.veepooSendGetCustomDialInfoManager(value, function (e: any) {})
 
 ```typescript
  {
-     "resolution": [240, 296],// 表盘分辨率大小
-     "border": [172, 207],// 缩略图边框大小
-     "thumbnails": [152, 187]// 缩略图大小
+     "resolution": [200, 320],// 表盘分辨率大小
+     "border": [156, 242],// 缩略图边框大小
+     "thumbnails": [144, 230],// 缩略图大小
+     "screenType":'square',// 屏幕类型 square 方屏 circle 圆屏
  }
 ```
 
@@ -4983,7 +4990,7 @@ veepooFeature.veepooSendECGmeasureStopDataManager();
 
 设备已连接，且设备支持ptt功能
 
-使用场景：在设备端开启ptt功能，设备上报，当返回的额type等于2000，表示设备端开启了ptt公，应用层需要调用切换并读取ptt数据接口
+使用场景：在**设备端**开启ptt功能，设备上报，当返回的额type等于2000，表示设备端开启了ptt公，应用层需要调用切换并读取ptt数据接口
 
 **使用示例**
 
@@ -5015,6 +5022,8 @@ veepooFeature.veepooSendECGmeasureStopDataManager();
 **前提**
 
 设备已连接，设备支持ECG功能，在设备端中保存有ecg数据
+
+使用场景：在**设备端**完成ECG测量后，
 
 **接口**
 
@@ -5990,6 +5999,10 @@ veepooSendSetupB3AutoTestFeatureDataManager
 | 3. 开始时间与结束时间相等 | p_cur_time_slot    | **startTime** 与 **stopTime**传**相同**的值，如 "00:00"/ "00:00" | 两者相等才表示连续 24 小时；若传成不同的业务时间段，科学睡眠会失效 |
 
 > 其余字段（`p_protocol_type`、`p_step_unit`、`p_time_slot_modify`、`p_time_interval_modify`、`p_support_time_slot`）可以使用“自动测量功能读取”返回的设备参数原样回填，不要修改。
+
+补充：
+1.如果 p_fun_type_content = 0 开启后开始时间与结束时间相等，但是测量间隔不为0，则为开启心率自动检测功能；
+2.科学睡眠开启时，心率自动检测也处于开启状态；
 
 **使用示例**
 

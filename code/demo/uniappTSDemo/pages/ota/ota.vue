@@ -4,11 +4,16 @@
 			<button @click="setJLVerify">进行杰里认证</button>
 		</view> -->
 
-		<text class="tip-step">
-			使用步骤
-			1.读取升级文件(在微信聊天信息中读取文件)
-			2.开始升级(升级过程中保持在该页面)
-		</text>
+		<view class="tip-step">
+			<view>使用步骤</view>
+			<view>1. 小程序：点击“读取升级文件”，从微信聊天记录中选择升级固件；</view>
+			<view>2. App（安卓 / iOS）：点击“读取升级文件”，底部会弹出 static/ota 目录下的固件列表（仅一个文件时直接读取）。</view>
+			<view>3.开始升级(升级过程中保持在该页面)</view>
+			<view>　　该目录下为演示用固件，请将设备专属的固件文件放入 static/ota 后重新运行到手机。</view>
+			<view style="color: #E54D42; margin-top: 10rpx;">
+				注意：OTA 升级使用其他项目 / 设备号的固件会导致设备变砖；验证升级时，请务必使用与目标项目匹配的固件。
+			</view>
+		</view>
 
 		<view style="height: 100rpx;"></view>
 

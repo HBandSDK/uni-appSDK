@@ -13,24 +13,23 @@
 
 	<canvas v-if="stats" :style="{ width: devScreenWidth + 'px', height: devScreenHeight + 'px' }"
 		canvas-id="shareFrends2"></canvas>
-	<canvas :style="{ width: smallDevScreenWidth + 'px', height: smallDevScreenHeight + 'px' }"
-		canvas-id="shareFrends3"></canvas>
-
 	<!-- #ifdef MP -->
-	<!-- 小程序端：用负值定位移出屏幕外隐藏，不影响渲染 -->
-	<canvas v-if="stats" canvas-id="myCanvas"
-		style="position:fixed;top:-9999px;left:-9999px;width:172px;height:207px;"></canvas>
+	<!-- 小程序端：负值移出屏幕隐藏（小程序原生画布离屏仍可绘制/读取） -->
+	<canvas
+		:style="'position:fixed;top:-9999px;left:-9999px;width:' + smallDevScreenWidth + 'px;height:' + smallDevScreenHeight + 'px;'"
+		canvas-id="shareFrends3"></canvas>
 	<!-- #endif -->
-	<!-- #ifndef APP-PLUS -->
-	<!-- App/H5 端：原生 canvas 不支持极端负值定位，用 opacity:0 + pointer-events:none 隐藏 -->
-	<canvas v-if="stats" canvas-id="myCanvas"
-		style="position:fixed;top:0;left:0;width:172px;height:207px;opacity:0;pointer-events:none;z-index:-1;"></canvas>
+	<!-- #ifndef MP -->
+	<!-- App/H5 端：保持在可视区域内，仅用透明度隐藏，避免不绘制；pointer-events 防止遮挡操作 -->
+	<canvas
+		:style="'position:fixed;left:0;top:0;opacity:0.01;pointer-events:none;width:' + smallDevScreenWidth + 'px;height:' + smallDevScreenHeight + 'px;'"
+		canvas-id="shareFrends3"></canvas>
 	<!-- #endif -->
 </template>
 
 <script lang="ts">
 	import { bmpConvert } from "../../../../jieli_sdk/jl_lib/jl_bmpConvert_1.0.0";
-	import { veepooFeature } from '../../../../common/index.js'
+	import { veepooBle, veepooFeature } from '../../../../common/index.js'
 
 	var lastTouchPoint = { x: 0, y: 0 };
 	var oldDist = 0;
@@ -54,21 +53,51 @@
 				canvasHeight: 0,
 				canvasWidth: 0,
 				dpr: 1,
+				customType: '',
+				screenType: '',
 			}
 		},
 
 		onLoad(option) {
 			// @ts-ignore
-			this.imagePath = option.imagePath
+			let rawPath = option.imagePath || ''
+			try {
+				this.imagePath = decodeURIComponent(rawPath)
+			} catch (e) {
+				this.imagePath = rawPath
+			}
 			eventChannel = this.getOpenerEventChannel()
 
 			// @ts-ignore
-			this.devScreenWidth = parseInt(option.width)
+			this.devScreenWidth = parseInt(option.width) || this.devScreenWidth
 			// @ts-ignore
-			this.devScreenHeight = parseInt(option.height)
+			this.devScreenHeight = parseInt(option.height) || this.devScreenHeight
+
+			// 接收 addBg 手动获取后传入的边框/缩略图尺寸
+			// @ts-ignore
+			if (option.borderW && option.borderH) {
+				// @ts-ignore
+				this.smallDevScreenWidth = parseInt(option.borderW)
+				// @ts-ignore
+				this.smallDevScreenHeight = parseInt(option.borderH)
+			}
+			// @ts-ignore
+			if (option.thumbW && option.thumbH) {
+				// @ts-ignore
+				this.devSmallBgWidth = parseInt(option.thumbW)
+				// @ts-ignore
+				this.devSmallBgHeight = parseInt(option.thumbH)
+			}
+
+			// 屏幕类型：square 方屏/长方形，circle 圆屏，决定外框素材
+			// @ts-ignore
+			this.screenType = option.screenType ? decodeURIComponent(option.screenType) : ''
 
 			console.log("devScreenWidth : " + this.devScreenWidth);
 			console.log("devScreenHeight : " + this.devScreenHeight);
+			console.log("[缩略图] 入参尺寸 border=", this.smallDevScreenWidth, "x", this.smallDevScreenHeight,
+				" thumbnails=", this.devSmallBgWidth, "x", this.devSmallBgHeight,
+				" screenType=", this.screenType)
 		},
 
 		onReady() {
@@ -87,20 +116,64 @@
 		},
 
 		methods: {
-			getDialInfo() {
-				let self = this;
-				let type = uni.getStorageSync('customType');
-				let value = { type }
+			// 订阅 TYPE 46，拿到设备上报的 customDialType
+			subscribeDialNotify() {
+				const self = this
+				try {
+					veepooBle.veepooUniAppSDKNotifyMonitorValueChange(function (e : any) {
+						if (e && e.type == 46 && e.content) {
+							self.customType = e.content.customDialType
+							console.log("[缩略图] 收到 customDialType=", self.customType)
+						}
+					})
+				} catch (err) {
+					console.warn("[缩略图] 订阅 notify 失败", err)
+				}
+			},
 
-				veepooFeature.veepooSendGetCustomDialInfoManager(value, function (e : any) {
-					console.log("屏幕信息=》", e)
-					self.devScreenWidth = e.resolution[0]
-					self.devScreenHeight = e.resolution[1]
-					self.smallDevScreenWidth = e.border[0]
-					self.smallDevScreenHeight = e.border[1]
-					self.devSmallBgWidth = e.thumbnails[0]
-					self.devSmallBgHeight = e.thumbnails[1]
-				})
+			// 与 uiStyle 一致：先 readCustomBackground，再 getDialInfo
+			getDialInfo() {
+				const self = this
+				// 步骤一：读取自定义背景信息，设备随后会通过 TYPE 46 上报 customDialType
+				try {
+					veepooFeature.veepooSendReadCustomBackgroundDailManager({
+						type: 2
+					})
+					console.log("[缩略图] 已发送读取自定义背景")
+				} catch (err) {
+					console.warn("[缩略图] 读取自定义背景失败", err)
+				}
+
+				// 步骤二：等待上报后再获取屏幕信息（与 uiStyle 保持一致：type 直接用 customType）
+				setTimeout(() => {
+					const type = self.customType
+					console.log("[缩略图] customType=", type, " 获取屏幕信息 type=", type)
+					try {
+						veepooFeature.veepooSendGetCustomDialInfoManager({
+							type
+						}, function (e : any) {
+							console.log("[缩略图] 屏幕信息=》", e)
+							if (!e) return
+							if (e.resolution && e.resolution.length >= 2) {
+								self.devScreenWidth = e.resolution[0]
+								self.devScreenHeight = e.resolution[1]
+							}
+							if (e.border && e.border.length >= 2) {
+								self.smallDevScreenWidth = e.border[0]
+								self.smallDevScreenHeight = e.border[1]
+							}
+							if (e.thumbnails && e.thumbnails.length >= 2) {
+								self.devSmallBgWidth = e.thumbnails[0]
+								self.devSmallBgHeight = e.thumbnails[1]
+							}
+							console.log("[缩略图] 绘制尺寸 resolution=", self.devScreenWidth, self.devScreenHeight,
+								" border=", self.smallDevScreenWidth, self.smallDevScreenHeight,
+								" thumbnails=", self.devSmallBgWidth, self.devSmallBgHeight)
+						})
+					} catch (err : any) {
+						console.error("[缩略图] 获取屏幕信息失败", err && err.stack ? err.stack : err)
+					}
+				}, 800)
 			},
 
 			imgLoad() {
@@ -175,12 +248,12 @@
 				ctx.rotate(-rotateAngle * Math.PI / 180)
 				ctx.translate(-translateX, -translateY);
 
-				ctx.drawImage('/image/img_bg_line.png', boxMarginHorizontal, boxMarginVertical, this.boxWidth, this.boxHeight);
+				// 方屏才画矩形参考线，圆屏由圆形遮罩表达裁剪范围
+				if (this.screenType !== 'circle') {
+					ctx.drawImage('/image/img_bg_line.png', boxMarginHorizontal, boxMarginVertical, this.boxWidth, this.boxHeight);
+				}
 				ctx.globalAlpha = 0.25
-				ctx.drawImage('/image/gray.png', 0, 0, this.canvasWidth, boxMarginVertical);
-				ctx.drawImage('/image/gray.png', 0, boxMarginVertical, boxMarginHorizontal, this.boxHeight);
-				ctx.drawImage('/image/gray.png', boxMarginHorizontal + this.boxWidth, boxMarginVertical, boxMarginHorizontal, this.boxHeight);
-				ctx.drawImage('/image/gray.png', 0, boxMarginVertical + this.boxHeight, this.canvasWidth, boxMarginVertical);
+				this._drawCropMask(ctx, boxMarginHorizontal, boxMarginVertical, this.boxWidth, this.boxHeight, '/image/gray.png')
 				ctx.draw()
 			},
 
@@ -337,10 +410,7 @@
 				ctx.rotate(-rotateAngle * Math.PI / 180)
 				ctx.translate(-translateX, -translateY);
 
-				ctx.drawImage('/image/black.png', 0, 0, this.canvasWidth, boxMarginVertical);
-				ctx.drawImage('/image/black.png', 0, boxMarginVertical, boxMarginHorizontal, this.boxHeight);
-				ctx.drawImage('/image/black.png', boxMarginHorizontal + this.boxWidth, boxMarginVertical, boxMarginHorizontal, this.boxHeight);
-				ctx.drawImage('/image/black.png', 0, boxMarginVertical + this.boxHeight, this.canvasWidth, boxMarginVertical);
+				this._drawCropMask(ctx, boxMarginHorizontal, boxMarginVertical, this.boxWidth, this.boxHeight, '/image/black.png')
 				ctx.draw()
 
 				let translateX2 = 0
@@ -406,6 +476,31 @@
 								data[index + 2] = r
 								data[index + 3] = a
 							}
+							// 圆屏：把圆外像素涂黑，保证背景图本身也是圆形
+							const st = String(this.screenType || '').trim().toLowerCase()
+							if (st.indexOf('circle') >= 0) {
+								const W = this.devScreenWidth
+								const H = this.devScreenHeight
+								const cx = W / 2
+								const cy = H / 2
+								const rr = Math.min(W, H) / 2
+								let masked = 0
+								for (let y = 0; y < H; y++) {
+									for (let x = 0; x < W; x++) {
+										const ddx = x + 0.5 - cx
+										const ddy = y + 0.5 - cy
+										if (ddx * ddx + ddy * ddy > rr * rr) {
+											const i = (y * W + x) * 4
+											data[i] = 0
+											data[i + 1] = 0
+											data[i + 2] = 0
+											data[i + 3] = 255
+											masked++
+										}
+									}
+								}
+								console.log("[背景图] 圆屏遮罩完成 直径=", Math.min(W, H), " 涂黑像素=", masked)
+							}
 							let val = {
 								data2: data,
 								devScreenWidth: this.devScreenWidth,
@@ -424,87 +519,175 @@
 						y: 0,
 						width: this.devScreenWidth,
 						height: this.devScreenHeight,
+						// 内容按缩略图（thumbnails）尺寸导出，外框按 border 尺寸合成
 						destWidth: this.devSmallBgWidth,
 						destHeight: this.devSmallBgHeight,
 						success(res) {
-							let back = '../../../../image/555.png';
+							console.log("[缩略图] shareFrends2 导出成功=", res.tempFilePath)
 							let pic = res.tempFilePath
-							self.frame(back, pic, arr)
+							// 圆屏用 666.png，方屏/长方形用 555.png（screenType 做兼容匹配）
+							const rawType = String(self.screenType || '').trim().toLowerCase()
+							const framePath = rawType.indexOf('circle') >= 0 ? '/image/666.png' : '/image/555.png'
+							console.log("[缩略图] screenType 原始=", self.screenType, " 归一化=", rawType, " 外框=", framePath)
+							self.frame(framePath, pic, arr)
+						},
+						fail: (error) => {
+							console.error("canvasToTempFilePath fail :", error);
 						}
 					})
 				}, 150);
 			},
 
 			// ====================== 这里是修复后的核心方法 ======================
+			// 按“外框 border + 缩略图 thumbnails”合成：内容缩到 thumbnails 居中，外框铺满 border 并在上层
 			frame(back : string, pic : string, arr : any) {
-				let self = this;
+				const self = this
+				// 外框（border）尺寸
+				const w = Math.floor(this.smallDevScreenWidth)
+				const h = Math.floor(this.smallDevScreenHeight)
+				// 内容（thumbnails）尺寸
+				const tw = Math.floor(this.devSmallBgWidth)
+				const th = Math.floor(this.devSmallBgHeight)
+				// 内容在 border 内居中
+				const dx = Math.round((w - tw) / 2)
+				const dy = Math.round((h - th) / 2)
 
-				// 完全使用 UniApp 标准 API，不使用 getContext，兼容所有端
-				const ctx = uni.createCanvasContext('myCanvas');
+				console.log("[缩略图] 开始合成 border=", w, "x", h, " thumbnails=", tw, "x", th,
+					" 内容位置=", dx, ",", dy, " 外框=", back, " 内容=", pic)
 
-				// 先画缩略图
-				ctx.drawImage(pic, 0, 0, 172, 207);
-				// 再画覆盖图 555.png
-				ctx.drawImage(back, 0, 0, 172, 207);
+				const ctx = uni.createCanvasContext('shareFrends3')
+				ctx.clearRect(0, 0, w, h)
+				const st = String(this.screenType || '').trim().toLowerCase()
+				const isCircle = st.indexOf('circle') >= 0
+				if (isCircle) {
+					// 圆屏：先整块铺黑，保证圆外不会出现方角/透明边
+					ctx.setFillStyle('#000000')
+					ctx.fillRect(0, 0, w, h)
+					// 再把内容裁剪成圆形并铺满整个圆形区域
+					ctx.save()
+					ctx.beginPath()
+					ctx.arc(w / 2, h / 2, Math.min(w, h) / 2, 0, Math.PI * 2)
+					ctx.clip()
+					ctx.drawImage(pic, 0, 0, w, h)
+					ctx.restore()
+					console.log("[缩略图] 圆屏合成 直径=", Math.min(w, h), " 外框=", back)
+				} else {
+					// 方屏/长方形：内容按 thumbnails 尺寸居中放置
+					ctx.drawImage(pic, dx, dy, tw, th)
+				}
+
+				// 上层：按设备边框大小缩放外框素材
+				const FRAME_BASE_W = 172
+				const FRAME_BASE_H = 207
+				const frameScaleX = w / FRAME_BASE_W
+				const frameScaleY = h / FRAME_BASE_H
+				console.log("[缩略图] 外框缩放 素材=", back, " 原尺寸=", FRAME_BASE_W, "x", FRAME_BASE_H,
+					" 目标边框=", w, "x", h,
+					" scaleX=", frameScaleX.toFixed(3), " scaleY=", frameScaleY.toFixed(3))
+				ctx.drawImage(back, 0, 0, FRAME_BASE_W * frameScaleX, FRAME_BASE_H * frameScaleY)
+
+				let readStarted = false
+				const readPixels = () => {
+					if (readStarted) return
+					readStarted = true
+					console.log("[缩略图] 开始读取像素", w, h)
+					uni.canvasGetImageData({
+						canvasId: 'shareFrends3',
+						x: 0,
+						y: 0,
+						width: w,
+						height: h,
+						success: (res) => {
+							const tempData = res.data
+							const data = new Uint8Array(tempData.byteLength)
+							let sum = 0
+							for (let index = 0; index < tempData.byteLength; index += 4) {
+								const r = tempData[index]
+								const g = tempData[index + 1]
+								const b = tempData[index + 2]
+								const a = tempData[index + 3]
+								data[index] = b
+								data[index + 1] = g
+								data[index + 2] = r
+								data[index + 3] = a
+								sum += r + g + b
+							}
+							const pixelCount = tempData.byteLength / 4
+							// 取样四角与中心，判断外框是否真的合成上去了（外框边缘应为深色/黑色）
+							const px = (x : number, y : number) => {
+								const i = (y * w + x) * 4
+								return [tempData[i], tempData[i + 1], tempData[i + 2]]
+							}
+							console.log("[缩略图] 边缘取样 左上=", px(2, 2), " 右上=", px(w - 3, 2),
+								" 左下=", px(2, h - 3), " 右下=", px(w - 3, h - 3),
+								" 中心=", px(Math.floor(w / 2), Math.floor(h / 2)))
+							console.log("[缩略图] 像素长度=", data.byteLength,
+								" 平均亮度=", pixelCount ? (sum / (pixelCount * 3)).toFixed(1) : 0)
+
+							if (!data.byteLength) {
+								console.error("[缩略图] 读取到的像素为空，画布未渲染")
+								uni.showToast({ title: "缩略图生成失败", icon: "none" })
+								return
+							}
+
+							arr[1] = {
+								data1: data,
+								smallDevScreenWidth: w,
+								smallDevScreenHeight: h
+							}
+							self._bmpConvert(arr)
+						},
+						fail: (error) => {
+							console.error("[缩略图] canvasGetImageData 失败", error)
+							uni.showToast({ title: "缩略图生成失败", icon: "none" })
+						}
+					})
+				}
 
 				ctx.draw(false, () => {
-					setTimeout(() => {
-						uni.canvasToTempFilePath({
-							canvasId: 'myCanvas',
-							width: 172,
-							height: 207,
-							destWidth: 172,
-							destHeight: 207,
-							success: (ress) => {
-								self.smallData(ress.tempFilePath, arr);
-							},
-							fail: (err) => {
-								console.error('frame canvasToTempFilePath fail', err);
-							}
-						}, self);
-					}, 100);
-				});
+					console.log("[缩略图] draw 回调触发")
+					// 等绘制真正上屏后再取像素
+					setTimeout(readPixels, 120)
+				})
+				// 兜底：个别平台 draw 回调不触发，超时后强制读取，避免卡住不返回
+				setTimeout(() => {
+					if (!readStarted) {
+						console.warn("[缩略图] draw 回调超时，强制读取像素")
+						readPixels()
+					}
+				}, 1000)
 			},
 
-			smallData(tempFilePath : any, arr : any) {
-				let self = this;
-				const ctx = uni.createCanvasContext('shareFrends3');
-				ctx.drawImage(tempFilePath, 0, 0, self.smallDevScreenWidth, self.smallDevScreenHeight);
-				ctx.draw();
-
-				this.stats = false;
-
-				uni.canvasGetImageData({
-					canvasId: 'shareFrends3',
-					x: 0,
-					y: 0,
-					width: self.smallDevScreenWidth,
-					height: self.smallDevScreenHeight,
-					success: (res) => {
-						const tempData = res.data
-						const data = new Uint8Array(tempData.byteLength)
-						for (let index = 0; index < tempData.byteLength; index += 4) {
-							const r = tempData[index];
-							const g = tempData[index + 1];
-							const b = tempData[index + 2];
-							const a = tempData[index + 3];
-							data[index] = b
-							data[index + 1] = g
-							data[index + 2] = r
-							data[index + 3] = a
-						}
-						let val = {
-							data1: data,
-							smallDevScreenWidth: self.smallDevScreenWidth,
-							smallDevScreenHeight: self.smallDevScreenHeight
-						}
-						arr[1] = val
-						self._bmpConvert(arr)
-					},
-					fail: (error) => {
-						console.error("canvasGetImageData fail :", error);
-					}
-				})
+			// 裁剪遮罩：方屏/长方形用四块矩形遮罩；圆屏用整屏填充 + 圆形挖洞
+			_drawCropMask(ctx : any, marginH : number, marginV : number, boxW : number, boxH : number, maskImage : string) {
+				const W = this.canvasWidth
+				const H = this.canvasHeight
+				console.log("[裁剪] 遮罩 screenType=", this.screenType, " W=", W, " H=", H,
+					" margin=", marginH, ",", marginV, " box=", boxW, "x", boxH)
+				if (this.screenType === 'circle') {
+					const cx = marginH + boxW / 2
+					const cy = marginV + boxH / 2
+					const r = Math.min(boxW, boxH) / 2
+					// 不用 ctx.rect，改用 moveTo/lineTo，兼容性更好
+					ctx.beginPath()
+					ctx.moveTo(0, 0)
+					ctx.lineTo(W, 0)
+					ctx.lineTo(W, H)
+					ctx.lineTo(0, H)
+					ctx.lineTo(0, 0)
+					// 逆时针圆形成“洞”，只遮住圆外区域
+					ctx.moveTo(cx + r, cy)
+					ctx.arc(cx, cy, r, 0, Math.PI * 2, true)
+					ctx.closePath()
+					ctx.setFillStyle('#000000')
+					ctx.fill()
+					return
+				}
+				const rightW = Math.max(0, W - (marginH + boxW))
+				ctx.drawImage(maskImage, 0, 0, W, marginV)
+				ctx.drawImage(maskImage, 0, marginV, marginH, boxH)
+				ctx.drawImage(maskImage, marginH + boxW, marginV, rightW, boxH)
+				ctx.drawImage(maskImage, 0, marginV + boxH, W, marginV)
 			},
 
 			_bmpConvert(val : any) {
@@ -515,12 +698,24 @@
 					if (item.data1) {
 						const result1 = bmpConvert(1, item.data1, Math.floor(item.smallDevScreenWidth), Math.floor(item.smallDevScreenHeight))
 						obj.data1 = result1
+						console.log("[缩略图] BMP转换结果长度=", result1 ? result1.byteLength : 0,
+							" 输入像素长度=", item.data1.byteLength)
 					} else {
 						const result2 = bmpConvert(1, item.data2, Math.floor(item.devScreenWidth), Math.floor(item.devScreenHeight))
 						obj.data2 = result2
+						console.log("[背景图] BMP转换结果长度=", result2 ? result2.byteLength : 0,
+							" 输入像素长度=", item.data2 ? item.data2.byteLength : 0)
 					}
 				})
 
+				if (!obj.data1 || !obj.data1.byteLength) {
+					console.error("[缩略图] 生成的数据为空，取消回传（停留在当前页可重试）")
+					uni.showToast({ title: "缩略图生成失败", icon: "none" })
+					return
+				}
+
+				// 成功后才隐藏画布并返回，失败时保持页面可见以便重试
+				self.stats = false
 				eventChannel.emit('onDialBgData', { data: obj });
 				uni.navigateBack()
 			},

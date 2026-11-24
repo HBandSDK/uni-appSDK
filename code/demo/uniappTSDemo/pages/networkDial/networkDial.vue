@@ -72,7 +72,9 @@
 				connectedDeviceId: '',
 				// 杰里协议回调持有（原 WeChat 工程的 _RCSPWrapperEventCallback）
 				_RCSPWrapperEventCallback: null,
-				customBackgroundList: []
+				customBackgroundList: [],
+				fetching: false, // 防止重复点击「获取数据」导致请求乱序、结果被空数据覆盖
+				fetchSeq: 0
 			}
 		},
 
@@ -112,6 +114,13 @@
 			this.getCustomDial();
 		},
 
+		onUnload() {
+			if (this._dialInfoTimer) {
+				clearInterval(this._dialInfoTimer)
+				this._dialInfoTimer = null
+			}
+		},
+
 		methods: {
 			// 获取自定义背景表盘信息
 			getCustomDial() {
@@ -139,11 +148,45 @@
 			// 接口
 			getData() {
 				let self = this;
-				let device = self.device;
+				if (self.fetching) {
+					return
+				}
+				// 表盘市场数据依赖设备上报的 TYPE 46（dialInfo）。若刚进页面或通知未到就点击，
+				// dialInfo 为空会导致请求返回空列表，表现为「点击获取数据没显示」，这里先补读一次再请求
+				if (!self._hasDialInfo()) {
+					self.getCustomDial()
+					let waited = 0
+					if (self._dialInfoTimer) {
+						clearInterval(self._dialInfoTimer)
+					}
+					self._dialInfoTimer = setInterval(() => {
+						waited += 200
+						if (self._hasDialInfo()) {
+							clearInterval(self._dialInfoTimer)
+							self._dialInfoTimer = null
+							self._requestNetworkDial()
+						} else if (waited >= 2000) {
+							clearInterval(self._dialInfoTimer)
+							self._dialInfoTimer = null
+							// 没等到 TYPE 46 也继续请求：小程序端可能是通知未就绪，
+							// 直接拦截会让页面完全不可用，交给请求结果给出明确提示
+							console.log("[网络表盘] 未收到 TYPE 46，使用当前 dialInfo 继续请求")
+							self._requestNetworkDial()
+						}
+					}, 200)
+					return
+				}
+				self._requestNetworkDial()
+			},
+
+			_hasDialInfo() {
+				const info = this.dialInfo
+				return !!(info && Object.keys(info).length > 0)
+			},
+
+			_requestNetworkDial() {
+				let self = this;
 				let dialInfo = self.dialInfo;
-				// dialInfo: { "dataAddress": 0, "writeDataLength": 532597, "binProtocol": 2, "dataUseType": 1, "dialShape": 48, "ImageId": 0 },
-				// version: "00.77.02.05-5097",
-				// dialInfo: { "dataAddress": dialInfo.dataAddress, "writeDataLength": dialInfo.writeDataLength, "binProtocol": dialInfo.binProtocol, "dataUseType": dialInfo.dataUseType, "dialShape": dialInfo.dialShape, "ImageId": dialInfo.ImageId },
 				console.log('这个时获取的dailInfo==>', dialInfo)
 				let data = {
 					version: "02.21.04.07-5983",
@@ -183,20 +226,48 @@
 				}
 
 				let resut = veepooFeature.veepooGetNetworDialManager(data);
+				if (!resut || typeof resut.then !== 'function') {
+					uni.showToast({
+						title: "获取表盘数据失败，请检查网络后重试",
+						icon: "none"
+					})
+					return
+				}
+				self.fetching = true
+				const seq = ++self.fetchSeq
+				uni.showLoading({ title: "获取中" })
 				resut.then((result) => {
-					console.log("resut==>", result.data)
-
-					self.resultList = result.data.results
+					// 只处理最后一次请求，避免连续点击时旧请求把新结果覆盖成空列表
+					if (seq !== self.fetchSeq) return
+					self.fetching = false
+					uni.hideLoading()
+					console.log("resut==>", result && result.data)
+					const list = (result && result.data && result.data.results) || []
+					self.resultList = list
+					if (list.length === 0) {
+						uni.showToast({
+							title: "没有获取到表盘数据，请确认设备型号/固件版本匹配",
+							icon: "none"
+						})
+					}
 
 					// 获取杰理表盘列表
-					veepooJLGetDialListManager(function(result) {
-						console.log("result=>", result)
-						self.dialList = result.dialList
-						self.customBackgroundList = result.customBackgroundList
+					veepooJLGetDialListManager(function(res) {
+						console.log("result=>", res)
+						if (!res) return
+						self.dialList = res.dialList
+						self.customBackgroundList = res.customBackgroundList
 						console.log("手环表盘列表dialList=>", self.dialList)
 					})
-				}).catch((err) => {
+				}, (err) => {
+					if (seq !== self.fetchSeq) return
+					self.fetching = false
+					uni.hideLoading()
 					console.log("err=>", err);
+					uni.showToast({
+						title: "获取表盘数据失败，请稍后重试",
+						icon: "none"
+					})
 				})
 
 

@@ -8,7 +8,7 @@
 		<button @click="getDailList">获取表盘列表</button>
 	</view>
 
-	<view class="item-containt">
+	<!-- <view class="item-containt">
 		<view class="item-line-view" @click="clickAddDial">
 			<view class="l">
 				<image class="item-icon" src="../../image/icon_setting.png"></image>
@@ -16,7 +16,7 @@
 			</view>
 			<image class="item-icon-next" src="../../image/icon_return.png"></image>
 		</view>
-	</view>
+	</view> -->
 
 	<view class="item-containt">
 		<view class="item-line-view" @click="clickAddDialBackground">

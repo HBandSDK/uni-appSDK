@@ -1,6 +1,12 @@
 <template>
 	<view class="box">
 		<view class="tip">开关禁用表示设备不支持对应开关</view>
+		<view class="tip-sub">
+			可先查看「功能类型」第四包的 b3AutoTestFeatureType：0 不支持，1 支持；
+			支持的设备可到
+			<text class="tip-link" @click="goB3AutoTest">B3自动测量</text>
+			页面进行测量。
+		</view>
 		<view class="box-item" v-for="(item, index) in switchList" :key="index">
 			<view>{{item.label}}</view>
 			<view>
@@ -46,6 +52,11 @@
 			veepooFeature.veepooSendReadDeviceUnitSettingDataManager()
 		},
 		methods: {
+			goB3AutoTest() {
+				uni.navigateTo({
+					url: '/pages/b3AutoTestFeature/b3AutoTestFeature'
+				})
+			},
 			onSwitchChange(index, e) {
 				const value = e.detail.value
 				this.switchList[index].checked = value
@@ -86,6 +97,17 @@
 		font-size: 24rpx;
 		color: #999;
 		padding-bottom: 20rpx;
+	}
+
+	.tip-sub {
+		font-size: 24rpx;
+		color: #999;
+		line-height: 40rpx;
+		padding-bottom: 30rpx;
+	}
+
+	.tip-link {
+		color: #398BFF;
 	}
 
 	.box-item {
