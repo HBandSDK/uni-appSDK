@@ -4613,6 +4613,10 @@ G Band肤色等级对应：
 
 ### 9.24 ota升级/杰理表盘传输
 
+> 接入OTA相关操作之前，建议先向我司确认当前设备是**单备份设备**还是**双备份设备**，并严格按示例规范操作，尤其**单备份设备在OTA升级中途断开蓝牙连接会导致设备变砖**，升级过程中务必保持蓝牙连接、避免断连/断电等风险操作。
+
+升级前确保当前设备电量在40%以上。
+
 OTA 与表盘传输基于独立的 **`jieli_sdk`** 模块（不在 `miniprogram_dist` 内），需单独引入：
 
 ```js
@@ -4864,13 +4868,13 @@ veepooSendSetupCustomBackgroundDialDataManager
 
 **参数**
 
-| 参数               | 类型          | 备注           |
-| ------------------ | ------------- | -------------- |
-| timePosition       | string        | 时间位置       |
-| timeTopPosition    | string        | 时间顶部位置   |
-| timeButtomPosition | string        | 时间底部位置   |
-| isDefaultBg        | string        | 是否为默认背景 |
-| isDefaultBg        | Array<number> | 文字颜色       |
+| 参数               | 类型          | 备注                      |
+| ------------------ | ------------- | ------------------------- |
+| timePosition       | string        | 时间位置,详情请看下列枚举 |
+| timeTopPosition    | string        | 时间顶部位置              |
+| timeButtomPosition | string        | 时间底部位置              |
+| isDefaultBg        | string        | 是否为默认背景            |
+| isDefaultBg        | Array<number> | 文字颜色                  |
 
 **使用示例**
 
@@ -4881,7 +4885,7 @@ let value = {
   timeTopPosition: timeTop,// 时间顶部位置
   timeButtomPosition: timeButtom,// 时间底部位置
   isDefaultBg: '0',// 是否为默认背景
-  isDefaultBg: [r, g, b]// 文字颜色
+  isDefaultBg: [blue, green, red]// 文字颜色 每一位的取值范围 [0,255]
 }
 veepooFeature.veepooSendSetupCustomBackgroundDialDataManager(value)
 ```
@@ -7701,6 +7705,112 @@ veepooFeature.veepooSetupSendYM28PROCommandManager(data);
     SNCode："BP3456789012",// 设备SN码
  }
 ```
+
+### A.5 FM17定制项目ECG原始波形接口(type=42)
+
+普通 ECG 测量接口（`veepooSendECGmeasureStartDataManager` / `veepooSendECGmeasureStopDataManager`）保持不变，不受本定制影响。
+
+#### A.5.1 开启ECG原始波形测量(type=42)
+
+**前提**
+
+设备已连接，且设备为 FM17 定制固件，支持 ECG 测量
+
+**接口**
+
+```
+veepooSendECGmeasureFM17StartDataManager
+```
+
+**传入参数**
+
+无
+
+**使用示例**
+
+```javascript
+import { veepooFeature } from '../../miniprogram_dist/index';
+
+veepooFeature.veepooSendECGmeasureFM17StartDataManager();
+```
+
+
+
+#### A.5.2 关闭ECG原始波形测量(type=42)
+
+**前提**
+
+设备已连接，且设备为 FM17 定制固件
+
+**接口**
+
+```
+veepooSendECGmeasureFM17StopDataManager
+```
+
+**传入参数**
+
+无
+
+**使用示例**
+
+```javascript
+import { veepooFeature } from '../../miniprogram_dist/index';
+
+veepooFeature.veepooSendECGmeasureFM17StopDataManager();
+```
+
+#### A.5.3 监听ECG原始波形数据(type=42)
+
+**前提**
+
+设备已连接，且已调用 A.5.1 开启原始波形测量
+
+**接口**
+
+```
+veepooUniAppSDKNotifyECGFM17ValueChange
+```
+
+**传入参数**
+
+无
+
+**使用示例**
+
+```javascript
+import { veepooBle, veepooFeature } from '../../miniprogram_dist/index';
+
+// 1. 订阅原始波形
+veepooBle.veepooUniAppSDKNotifyECGFM17ValueChange(function (e) {
+  if (e && e.errMsg) {
+    console.log('订阅失败：', e.errMsg);
+    return;
+  }
+  // e.content 为当前包的原始十六进制字符串数组
+  console.log('原始波形包：', e.content);
+});
+
+// 2. 开启测量
+veepooFeature.veepooSendECGmeasureFM17StartDataManager();
+```
+
+**回调**
+
+```javascript
+{
+  name: "ecg原始波形数据",
+  type: 42,// 42 表示ECG功能回调
+  content: ["88", "01", "a2", "10", "00"],// 当前包的原始十六进制字符串数组
+}
+```
+
+**说明**
+
+- 仅回调 `0x88` 开头的原始数据包为有效数据，其他数据包会被过滤；
+- 与普通 ECG 波形监听 `veepooUniAppSDKNotifyECGValueChange` **不要同时订阅**
+
+------
 
 ## 附录B：接口命名与拼写注意事项
 

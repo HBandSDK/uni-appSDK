@@ -11,7 +11,7 @@
 			<view>3.开始升级(升级过程中保持在该页面)</view>
 			<view>　　该目录下为演示用固件，请将设备专属的固件文件放入 static/ota 后重新运行到手机。</view>
 			<view style="color: #E54D42; margin-top: 10rpx;">
-				注意：OTA 升级使用其他项目 / 设备号的固件会导致设备变砖；验证升级时，请务必使用与目标项目匹配的固件。
+				注意：OTA 升级使用其他项目 / 设备号的固件会导致设备变砖；验证升级时，请务必使用与目标项目匹配的固件；在升级时确保设备电量在40%以上。
 			</view>
 		</view>
 
@@ -506,22 +506,22 @@
 					},
 
 					onNeedReconnect: (reConnectMsg : ReConnectMsg) => {
-							console.log("需要重连设备");
-							that._reconnectPrintedDev.clear();
-							that.otaProgressText = "正在回连设备...";
+						console.log("需要重连设备");
+						that._reconnectPrintedDev.clear();
+						that.otaProgressText = "正在回连设备...";
 
-							// 停掉 DeviceManager 自带的自动回连(bleInit 里 isUseMultiDevice=true 启用的)。
-							// OTA 回连自有一套 Reconnect，两套同时跑会抢同一批扫描回调 + 同一把
-							// connecDevice：谁先发起，另一套的 connecDevice 因 isConnecting 直接 no-op，
-							// 但其 Reconnect.connectingDevice 已被锁死 -> 后续扫描全被吞 -> 干等 -112。
-							// 回连窗口内只允许 OTA 这一套，等它结束后 DeviceManager 会自动恢复再连。
-							try {
-								DeviceManager.reconnectImpl?.stopReconnect();
-							} catch (e) {
-								console.error('[回连] 停内置自动回连异常(忽略)', (e && (e as any).message) || e);
-							}
+						// 停掉 DeviceManager 自带的自动回连(bleInit 里 isUseMultiDevice=true 启用的)。
+						// OTA 回连自有一套 Reconnect，两套同时跑会抢同一批扫描回调 + 同一把
+						// connecDevice：谁先发起，另一套的 connecDevice 因 isConnecting 直接 no-op，
+						// 但其 Reconnect.connectingDevice 已被锁死 -> 后续扫描全被吞 -> 干等 -112。
+						// 回连窗口内只允许 OTA 这一套，等它结束后 DeviceManager 会自动恢复再连。
+						try {
+							DeviceManager.reconnectImpl?.stopReconnect();
+						} catch (e) {
+							console.error('[回连] 停内置自动回连异常(忽略)', (e && (e as any).message) || e);
+						}
 
-							const op : ReconnectOp = {
+						const op : ReconnectOp = {
 							startScanDevice() {
 								DeviceManager.starScan();
 							},

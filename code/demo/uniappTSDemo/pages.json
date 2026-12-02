@@ -347,6 +347,12 @@
 			"style": {
 				"navigationBarTitleText": "通用指令下发"
 			}
+		},
+		{
+			"path": "pages/fm17Test/fm17Test",
+			"style": {
+				"navigationBarTitleText": "FM17 原始波形"
+			}
 		}
 	],
 	"globalStyle": {

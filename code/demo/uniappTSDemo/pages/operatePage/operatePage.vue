@@ -333,7 +333,11 @@
 				{
 					name: '通用指令下发',
 					path: '/pages/customCommand/customCommand'
-				}
+				},
+				{
+					name: 'FM17原始波形',
+					path: '/pages/fm17Test/fm17Test'
+				},
 				],
 				dataCollectEnabled: false,
 				collectedCount: 0,
