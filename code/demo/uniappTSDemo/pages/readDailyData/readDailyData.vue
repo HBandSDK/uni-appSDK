@@ -32,6 +32,29 @@
 		veepooBle,
 		veepooFeature
 	} from '../../common/index.js'
+	// 功能汇总第二包已在连接/初始化时按包缓存，key 为 featureSummary2
+	const FEATURES2_STORAGE_KEY = 'featureSummary2'
+
+	// HRVType 命中这些值时，rr50 取全天；否则只取前 7 小时
+	const FULL_DAY_HRV_TYPES = [3]
+
+	// 是否强制全天：需要临时忽略 HRVType 时改为 true
+	const FORCE_FULL_DAY = false
+
+	function getHrvType() {
+		let features2 = uni.getStorageSync(FEATURES2_STORAGE_KEY)
+		if (!features2) return -1
+		// App 端存储可能以字符串形式返回，做一次兼容
+		if (typeof features2 === 'string') {
+			try {
+				features2 = JSON.parse(features2)
+			} catch (err) {
+				return -1
+			}
+		}
+		const value = Number(features2.HRVType)
+		return isFinite(value) ? value : -1
+	}
 	export default {
 		data() {
 			return {
@@ -76,11 +99,17 @@
 							let content = e.content.reverse();
 							let arr = []
 							let rr50Array = [];
+
+							// 根据功能汇总第二包的 HRVType 决定 rr50 取全天还是前 7 小时
+							const hrvType = getHrvType();
+							const fullDay = FORCE_FULL_DAY || FULL_DAY_HRV_TYPES.indexOf(hrvType) > -1;
+							console.log('功能汇总 HRVType=' + hrvType + '，rr50 取' + (fullDay ? '全天' : '前 7 小时'));
+
 							content.forEach((item) => {
 								let obj = item.bloodPressure
 								let date = item.date.split("-");
 								// 获取7小时rr50值
-								if (Number(date[3]) < 7) {
+								if (fullDay || Number(date[3]) < 7) {
 									// console.log("item.rr50=>", item.rr50)
 									rr50Array.push(...item.rr50)
 								}

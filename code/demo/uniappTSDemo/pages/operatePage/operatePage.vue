@@ -521,6 +521,11 @@
 					device.step = value.content.step;
 					device.calorie = value.content.calorie;
 					device.distance = value.content.distance;
+				} else if (value.name == '手环功能汇总') {
+					const pkg = Number(value.package)
+					if (pkg >= 1 && pkg <= 4) {
+						uni.setStorageSync('featureSummary' + pkg, value.FeatureType)
+					}
 				}
 			},
 			// 读取电池电量
