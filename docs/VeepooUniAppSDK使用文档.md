@@ -252,14 +252,14 @@ Page({
 import { init } from '../../miniprogram_dist/index'
 
 init({
-  transport, // 可选，自定义 BLE 传输实现，替换默认 wx.* 调用
+  transport, // 可选，自定义 BLE 传输实现，替换默认 uni.* 调用
   bleDate,   // 可选，注入已有 BLE 连接信息，跳过 SDK 连接流程
 })
 ```
 
 | 参数        | 类型   | 说明                                                         |
 | ----------- | ------ | ------------------------------------------------------------ |
-| `transport` | object | 自定义蓝牙传输层实现。传入后将替换 SDK 内部所有 `wx.*` 蓝牙调用，便于在非标准环境或测试环境接入 |
+| `transport` | object | 自定义蓝牙传输层实现。传入后将替换 SDK 内部所有 `uni.*` 蓝牙调用，便于在非标准环境或测试环境接入 |
 | `bleDate`   | object | 已有的 BLE 连接信息（含 `deviceId` 等）。传入后 SDK 视为"已连接"，可直接调用功能接口，跳过扫描/连接流程 |
 
 > 不调用 `init` 也能正常使用默认流程（扫描→连接）。`init` 仅在需要自定义传输或复用外部连接时使用
@@ -680,7 +680,7 @@ console.log("e=>",e)
 
 ### 7.12 安卓配对接口
 
-> 适用范围：Android 平台 App端 和 微信小程序端
+> 适用范围：Android 平台 App端 和 微信小程序端； Harmony 平台 微信小程序端；
 
 **前提**
 
@@ -802,7 +802,7 @@ const frames = [
   ['04', '01', '01', '01', '01', '1A', '0B', '0A',... ...],
 ]
 
-veepooBle.veepooUniAppSDKSendCustomDataFramesManager([frames], function (res) {
+veepooBle.veepooUniAppSDKSendCustomDataFramesManager(frames, function (res) {
   if (!res || !res.success) {
     console.log('下发失败：', res && res.code, res && res.errMsg, '失败帧：', res && res.failIndex)
     return
@@ -1669,9 +1669,9 @@ veepooReadStepCalorieDistanceManager
 
 **传入参数**
 
-| 参数 | 类型   | 备注                          |
-| ---- | ------ | ----------------------------- |
-| day  | number | 读取天数 0 今天 1 昨天 2 前天 |
+| 参数 | 类型   | 备注                                            |
+| ---- | ------ | ----------------------------------------------- |
+| day  | number | 读取天数 0 今天 1 昨天 2 前天 3 三天前 4 四天前 |
 
 **使用示例**
 
@@ -5150,22 +5150,23 @@ veepooFeature.veepooSendECGmeasureStartDataManager();
 
 // 每秒进度包回调
  {
-  "name": "ecg测量", // 名称
-  "type": 42, // type 等于42表示 ECG功能回调
-  "progress": 7, // 当前进度 0-100
-  "content": {
-    "wristbandStatus": "open", // 手环状态   open 空闲，测试开启状态  testPPG 手环正在测量PPG  charging  充电中  lowVoltage 低电中
-    "wearStatus": "wearNotPass", // 佩戴状态 wearPass  佩戴通过    wearNotPass 佩戴不通过
-    "HR1PerSecond": 0,  // 每秒心率
-    "HR2PerMinute": 0, // 每分钟心率
-    "Hrv": "--", // hrv
-    "RR1PerSecond": 0, // rr1每秒
-    "RR2Per6Second": 0, // rr2每6秒
-    "BR2PerSecond": 0, // br1 每秒
-    "BR2PerMinute": 0, // br1 每分钟
-    "M_ID": 1, 
-    "QTC": 0, 
-    "PWV": 0
+  name: "ecg测量", // 名称
+  type: 42, // type 等于42表示 ECG功能回调
+  dataType: 1,// 代表测试过程中的数据，及设备状态改变
+  progress: 7, // 当前进度 0-100
+  content: {
+    wristbandStatus: "open", // 手环状态   open 空闲，测试开启状态  testPPG 手环正在测量PPG  charging  充电中  lowVoltage 低电中
+    wearStatus: "wearNotPass", // 佩戴状态 wearPass  佩戴通过    wearNotPass 佩戴不通过
+    HR1PerSecond: 0,  // 每秒心率
+    HR2PerMinute: 0, // 每分钟心率
+    Hrv: "--", // hrv
+    RR1PerSecond: 0, // rr1每秒
+    RR2Per6Second: 0, // rr2每6秒
+    BR2PerSecond: 0, // br1 每秒
+    BR2PerMinute: 0, // br1 每分钟
+    M_ID: 1, 
+    QTC: 0, 
+    PWV: 0
     }
   }
 
@@ -5189,6 +5190,7 @@ veepooFeature.veepooSendECGmeasureStartDataManager();
   
   name:"ecg测量",
   type:42,// type 等于42表示 ecg功能回调
+  dataType: 4,// 代表测试正常结束
   content:{
       leadOffType,//导联类型    注意，导联脱落超过四次，需要应用层需要结束本次测量，重新测量
       diagParamBuf: arr, // 八个诊断数据
@@ -5198,7 +5200,7 @@ veepooFeature.veepooSendECGmeasureStartDataManager();
       QTC,// QTC
 
       // 以下的字段均需开启付费权限才可以使用，否则以数据均默认为 0
-      diseaseRisk,//疾病风险，[1,99]     
+      diseaseRisk,//疾病风险，[1,99] 心律失常     
       pressureIndex,//压力指数，[1,99]    
       fatigueIndex,//疲劳指数，[1,99]    
       myocarditisRisk,//心肌炎风险，[1,99]    
@@ -5374,19 +5376,19 @@ veepooFeature.veepooSendReadIdTestSeavDataManager(data);
 
 // 疾病信息字段
 diseaseInfo:{
-  "diseaseRisk": 0, // 疾病风险 心率失常
-  "pressureIndex": 0, // 压力指数
-  "fatigueIndex": 0, // 疲劳指数
-  "myocarditisRisk": 0, // 心肌炎风险
-  "chdRisk": 0, // 冠心病风险
-  "angiosclerosisRisk": 0, // 血管硬化
-  "riskParamArr": [], // 32个疾病信息
-  "qrsTime": 100, // qrs 时长
-  "qrsAmp": 21, // qrs 振幅
-  "avePWV": 81, // pwv
-  "stMeanAmp": 7, // st 振幅
-  "diseaseSdnn": 51, // sdnn
-  "diseaseRmssd": 50 // rmssd
+  diseaseRisk: 0, // 疾病风险 心率失常
+  pressureIndex: 0, // 压力指数
+  fatigueIndex: 0, // 疲劳指数
+  myocarditisRisk: 0, // 心肌炎风险
+  chdRisk: 0, // 冠心病风险
+  angiosclerosisRisk: 0, // 血管硬化
+  riskParamArr: [], // 32个疾病信息
+  qrsTime: 100, // qrs 时长
+  qrsAmp: 21, // qrs 振幅
+  avePWV: 81, // pwv
+  stMeanAmp: 7, // st 振幅
+  diseaseSdnn: 51, // sdnn
+  diseaseRmssd: 50 // rmssd
 }
 
 
@@ -5440,7 +5442,8 @@ console.log('ecg文本data==>', data);
 
 **返回类型**
 
-```
+```js
+// 开启HRV付费权限
 [{
     type: 1,
     text: "信号太弱"
@@ -5504,6 +5507,14 @@ console.log('ecg文本data==>', data);
   {
     type: 16,
     text: "房性逸搏"
+  }
+]
+
+// 未开启HRV付费权限
+[
+  {
+    type: 0,
+    text: "" // 未开启付费
   }
 ]
 ```
