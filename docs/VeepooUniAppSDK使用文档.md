@@ -1149,6 +1149,25 @@ veepooFeature.veepooBlePasswordCheckManager(data);
 | healthAssistanceType       | 健康辅助评估（0 不支持；>0 支持）          |
 | microCheckType             | 微体检（0 不支持 App 端；1 支持）          |
 
+**第五包**
+
+| 字段                        | 含义                                                         |
+| --------------------------- | ------------------------------------------------------------ |
+| graphicAndTextPushType      | 图文推送功能（0 不支持；1 支持）                             |
+| skinElectricalFunctionType  | 皮肤电功能（0 不支持；1 戒指项目支持，不支持手动测量读取；2 支持APP发起测量，也支持手动测量读取） |
+| safetyProtectionType        | 安全守护（0 不支持；1 支持）                                 |
+| screenType                  | 屏幕类型（1 无屏手环；2 戒指；3 方屏；4 圆屏）               |
+| barometerType               | 气压计（0 不支持；1支持）                                    |
+| PTTControlFunctionType      | PTT 控制功能（0 不支持，设备有ptt功能但仅通过设备端开启也属于不支持；1 支持app端开启/关闭PTT） |
+| movementStateFunSupportType | 运动功能状态支持（0 不支持；1 支持）                         |
+| remindEventFunSupportType   | 提醒事件功能支持（0 不支持；1 支持）                         |
+| emotionType                 | 情绪（0 无该功能；1 支持APP测量，支持手动测量读取）          |
+| noSreenLightCheckType       | 无屏手环漏光检测（0 不支持；1 支持）                         |
+| healthLightType             | 健康灯功能（0 无健康灯功能；1 支持健康灯功能）               |
+| motorVibrationType          | 马达振动控制（0 不支持；1 支持）                             |
+| leftAndRightWearSettingType | 左右手佩戴设置（0 不支持；1支持左右手佩戴设置）              |
+| mapNavigationType           | 地图导航（0 不支持；1 支持地图导航）                         |
+
 
 
 ------
@@ -6960,7 +6979,7 @@ veepooFeature.veepooSendDeleteWorldClockDataManager(data);
 
 **前提**
 
-设备支持世界时钟功能，且在功能汇总第四包中的**worldClockType**字段的数据为1
+设备支持皮肤电功能，且在功能汇总第五包中的**skinElectricalFunctionType**字段的数据为**1**
 
 **接口**
 
@@ -7074,7 +7093,7 @@ veepooFeature.veepooSkinElectricalActivityCloseManager()
 
 ------
 
-### 
+
 
 ## 10. type 回调对照总表（权威）
 
