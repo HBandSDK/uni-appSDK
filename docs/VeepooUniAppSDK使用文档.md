@@ -1073,8 +1073,8 @@ veepooFeature.veepooBlePasswordCheckManager(data);
 | 字段                     | 含义                                                         |
 | ------------------------ | ------------------------------------------------------------ |
 | drinkingAlcoholType      | 饮酒（0无；1旧饮酒判断方式；2新型饮酒判断方式）              |
-| bloodPressureType        | 血压（0 无；1 有且默认带校准；2 自动评估；3 气泵无 ADC；4 同 1、设备端单独读取；5 气泵有 ADC） |
-| healthTipsType           | 健康提醒（0 无；1 原久坐；2 健康提醒，与久坐互斥）           |
+| bloodPressureType        | 血压（0 无；1 有且默认带校准；2 有血压功能；3 气泵血压类型，无 ADC数据；4 效果同 1、设备端单独读取；5 气泵血压类型，有 ADC数据） |
+| healthTipsType           | 健康提醒（0 无；1 原久坐提醒；2 健康提醒，与久坐互斥）       |
 | skinColorType            | 肤色类型（0/1 肤色设置档位，只有1和2两个档位；2肤色设置有4个档位） |
 | WechatCampaignType       | 微信运动（0无；1有微信运动；2有微信运动，针对部分产品无法在安卓端兼容的版本） |
 | cameraType               | 拍照（0无；1App打开拍照界面后启动设备拍照页面；2拍照界面常驻设备中，iOS手机打开相机，设备通过HID调用拍照，Andriod可通过设备调用App上的相机，或者App主动打开相机界面调用设备拍照功能） |
@@ -1641,7 +1641,7 @@ veepooReadStepNumberManager
 ```js
 import {veepooFeature } from '../../miniprogram_dist/index'
  let data = {
-        day: 0,// 0 今天 1 昨天 2 前提
+        day: 0,// 0 今天 1 昨天 2 前天
      }
 veepooFeature.veepooReadStepNumberManager(data);
 ```
@@ -1847,12 +1847,13 @@ veepooSendWeatherForecastDataManager
 **参数**
 
 todayData 数组内是24个对象值，每一个对象值代表1小时内的天气数据，如代码时间为22日21小时往后的24小时，则：22日21小时-23日20小时，刚好是往后24小时内。
-everydayData 数组内有四个对象，需要传递往后四天内的数据
+everydayData 数组内有四个对象，需要传递往后四天内的数据，这里最少everydayData里要存一段和todayData日期一致的数据，设备才会显示相关的天气数据。
+
 ```js
 
 {
   cityName: '南山', // 城市名称
-  dateTime: `${year}-${totalMonth}-${dayss}-${hour}-00`, //最后更新时间，年-月-日-时-分
+  dateTime: `${year}-${totalMonth}-${dayss}-${hour}-${minute}`, //最后更新时间，年-月-日-时-分
   // 现在数据  间隔三小时，4次
   todayData: [
   {
@@ -1875,7 +1876,8 @@ todayData:[
         weatherStatus: 40,// 天气状态 具体的天气状态请查看下面的天气状态枚举
         fahrenheit: "75.8",// 华氏度
         dateTime: "2024-06-04-10-00",// 时间
-  }
+  }，
+  
 ]
 everydayData:[{
   dateTime:"2024-06-04",//时间
@@ -1922,7 +1924,7 @@ everydayData:[{
 import { veepooFeature } from '../../miniprogram_dist/index'
     let value = {
       cityName: '南山', // 城市名称
-      dateTime: `${year}-${totalMonth}-${dayss}-${hour}-00`, //最后更新时间
+      dateTime: `${year}-${totalMonth}-${dayss}-${hour}-${minute}`, //最后更新时间
       todayData: todayData,// 现在到往后24小时数据
       everydayData: everydayData,// 4天数据
     };
@@ -2150,7 +2152,7 @@ veepooSendReadDeviceUnitSettingDataManager
 ```js
 import { veepooFeature } from '../../miniprogram_dist/index' 
 let data = {
-  heartRate,//开启心率开关 start 开启  stop 关闭  
+  heartRate: 'start',//开启心率开关 start 开启  stop 关闭  
 }
 
 veepooFeature.veepooSendAutoTestSwitchDataManager(data)
@@ -2661,7 +2663,7 @@ import {veepooFeature } from '../../miniprogram_dist/index'
     let data = {
       alarmId: 1,
       switch: true,
-      time: `08:00`,
+      time: '08:00',
       alarmRepeat: {
         "Monday": true,
         "Tuesday": true,
@@ -3307,7 +3309,6 @@ veepooFeature.veepooSendBloodPressurePrivateDataManager(value);
 
 ```js
 veepooSendPrivateBloodPressureStupDataManager
-
 ```
 
 **传入参数**
@@ -3335,13 +3336,26 @@ veepooFeature.veepooSendPrivateBloodPressureStupDataManager(value);
   name:"读取血压",
   type:18,// type 等于18 表示血压功能，需要判定是否属于血压私人定制测量
   Progrss:100,// 进度条 0-100
-  state:"",// 手环状态
+  state:"",// 手环状态 
   content:{
     bloodPressureLow,// 低压
     bloodPressureHigh,// 高压
   }
 }
 ```
+
+state 枚举说明：
+
+- 0 空闲
+- 1 手环测试血压
+- 2 手环测试心率
+- 3 手环自动测试
+- 4 手环测试血氧
+- 5 手环测试疲劳度
+- 6 佩戴不通过
+- 7 正在充电，不能进行测试
+- 8 设备低电
+- 9 设备忙碌
 
 ------
 
@@ -3585,7 +3599,7 @@ veepooSendBloodComponentCheckDataManager
 | --------------- | ------ | ---------------------- |
 | deviceControl   | string | setup 设置 read 读取   |
 | switch          | string | start 开启 stop 关闭   |
-| uricAcidVal     | string | 尿酸 90-1000 u mol/L   |
+| uricAcidVal     | string | 尿酸 90-1000 μmol/L    |
 | cholesterol     | string | 总胆固醇 0.01 - 20     |
 | triacylglycerol | string | 甘油三脂 0.01 - 20     |
 | highDensity     | string | 高密度脂蛋白 0.01 - 20 |
@@ -3597,12 +3611,12 @@ veepooSendBloodComponentCheckDataManager
 import { veepooFeature } from '../../miniprogram_dist/index'
 let data = {
   deviceControl: 'read', // setup 设置 read 读取
-  switch: self.data.deviceSwitch,
-  uricAcidVal: self.data.value1,
-  cholesterol: self.data.value2,
-  triacylglycerol: self.data.value3,
-  highDensity: self.data.value4,
-  lowDensity: self.data.value5
+  switch: 'start',
+  uricAcidVal: '500',
+  cholesterol: '10',
+  triacylglycerol: '10',
+  highDensity: '10',
+  lowDensity: '10'
 }
 veepooFeature.veepooSendBloodComponentCheckDataManager(data);
 ```
@@ -4137,12 +4151,12 @@ veepooSendTurnWristBrightScreenDataManger
 
 **传入参数**
 
-| 参数        | 类型   | 备注                          |
-| ----------- | ------ | ----------------------------- |
-| switch      | string | start 开启 stop关闭 read 读取 |
-| startTime   | string | 开始时间                      |
-| endTime     | string | 结束时间                      |
-| deviceLevel | number | 等级 等级设置范围:[1,10]      |
+| 参数        | 类型   | 备注                               |
+| ----------- | ------ | ---------------------------------- |
+| switch      | string | start 开启 stop关闭 read 读取      |
+| startTime   | string | 开始时间                           |
+| endTime     | string | 结束时间                           |
+| deviceLevel | number | 等级 等级设置范围:[1,10]，默认为 5 |
 
 **使用示例**
 
@@ -4215,7 +4229,7 @@ veepooFeature.veepooSendLightUpTimeDataManager(value);
 ```js
 {
   name:"屏幕常亮时长",
-  deviceControl:""setup",// 设置状态  setup 设置 read  读取
+  deviceControl:"setup",// 设置状态  setup 设置 read  读取
   type:19,// type 等于19表示屏幕亮度时长
   content: {
     currentDuration, // 当前设置亮屏时长 3-60秒
