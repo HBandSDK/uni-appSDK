@@ -37,6 +37,7 @@
 		veepooBle,
 		veepooFeature
 	} from '../../../common/index.js';
+	import { BleDataHandler } from "../../../jieli_sdk/lib/ble-data-handler";
 	export default {
 		data() {
 			return {
@@ -74,6 +75,9 @@
 				console.error("getFlashInfo 失败", error)
 			})
 		},
+		onShow() {
+			BleDataHandler.init()
+		},
 
 		onUnload() {
 			RCSPOpWatchDial?.cancelAddWatchResourseFile()
@@ -96,9 +100,6 @@
 			// 		console.log("addBg-devScreenHeight : " + res.height);
 			// 	})
 			// },
-			onUnload() {
-				RCSPOpWatchDial?.cancelAddWatchResourseFile()
-			},
 			saveFile(fs : WechatMiniprogram.FileSystemManager, filePath : string, data : Uint8Array) {
 				fs.writeFileSync(filePath, data.buffer)
 				console.log("writeFileSync : ", data);

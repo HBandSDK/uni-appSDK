@@ -235,7 +235,9 @@
 				}
 				self.fetching = true
 				const seq = ++self.fetchSeq
-				uni.showLoading({ title: "获取中" })
+				uni.showLoading({
+					title: "获取中"
+				})
 				resut.then((result) => {
 					// 只处理最后一次请求，避免连续点击时旧请求把新结果覆盖成空列表
 					if (seq !== self.fetchSeq) return
@@ -287,12 +289,74 @@
 			},
 
 			// 开始传输
+			// clickStartTransferDialFile() {
+			// 	let self = this;
+			// 	// 传输前再次确保收包监听已注册，避免断连/重连后 SDK 清空监听导致 RCSP 收不到回包
+			// 	BleDataHandler.init()
+			// 	let fileData = this.fileData;
+			// 	// fileData 初始为 {}，没有 length；必须校验 dialData 是否已读取成功
+			// 	if (!fileData || !fileData.dialData || fileData.dialData.length <= 0) {
+			// 		uni.showToast({
+			// 			title: "请先下载表盘",
+			// 			icon: "none"
+			// 		})
+			// 		return
+			// 	}
+			// 	console.log("点击了开始传输");
+
+			// 	console.log("查看设备列表中是否存在已下载的设备")
+			// 	let deteleState = false;
+			// 	let deteleFile = {}
+			// 	// 获取表盘列表
+			// 	let dialList = self.dialList;
+			// 	let resultList = self.resultList;
+
+			// 	console.log("dialList==>", dialList);
+			// 	console.log("resultList==>", resultList)
+			// 	for (let i = 0; i < dialList.length; i++) {
+			// 		let Item = dialList[i];
+			// 		let fileName = (Item.name).toLowerCase();
+			// 		for (let j = 0; j < resultList.length; j++) {
+			// 			let JTem = resultList[j];
+			// 			let name = JTem.fileUrl.split("/");
+			// 			//  如此存在，那么先删除
+			// 			if (fileName == name[name.length - 1]) {
+			// 				console.log("fileName===>", fileName);
+			// 				console.log("name===>", name)
+			// 				deteleFile = Item
+			// 				deteleState = true
+			// 			}
+			// 		}
+			// 	}
+
+			// 	console.log("deteleState===>", deteleState)
+			// 	console.log("deteleFile===>", deteleFile)
+
+			// 	// 如果为真，删除，否则直接传输
+			// 	if (deteleState) {
+			// 		veepooJLDeleteDialManager(deteleFile, function(result) {
+			// 			console.log("result删除表盘=>", result)
+			// 			// 删除完成，传输数据
+			// 			veepooJLAddDialTransferStartManager(fileData, function(result) {
+			// 				self._handleTransferResult(result)
+			// 				deteleState = false
+			// 				deteleFile = {}
+			// 			})
+			// 		})
+			// 	} else {
+			// 		veepooJLAddDialTransferStartManager(fileData, function(result) {
+			// 			self._handleTransferResult(result)
+			// 		})
+			// 	}
+
+			// },
+
+			// 开始传输
 			clickStartTransferDialFile() {
 				let self = this;
-				// 传输前再次确保收包监听已注册，避免断连/重连后 SDK 清空监听导致 RCSP 收不到回包
-				BleDataHandler.init()
+				BleDataHandler.init();
 				let fileData = this.fileData;
-				// fileData 初始为 {}，没有 length；必须校验 dialData 是否已读取成功
+
 				if (!fileData || !fileData.dialData || fileData.dialData.length <= 0) {
 					uni.showToast({
 						title: "请先下载表盘",
@@ -300,54 +364,88 @@
 					})
 					return
 				}
-				console.log("点击了开始传输");
 
-				console.log("查看设备列表中是否存在已下载的设备")
-				let deteleState = false;
-				let deteleFile = {}
-				// 获取表盘列表
-				let dialList = self.dialList;
-				let resultList = self.resultList;
+				console.log("点击了开始传输")
 
-				console.log("dialList==>", dialList);
-				console.log("resultList==>", resultList)
+				uni.showLoading({
+					title: "准备中"
+				})
+				veepooJLGetDialListManager(function(res) {
+					uni.hideLoading()
+					if (!res || res.error) {
+						uni.showToast({
+							title: (res && res.error) || "获取表盘列表失败，请重新认证后重试",
+							icon: "none"
+						})
+						return
+					}
+					self.dialList = res.dialList || []
+					self.customBackgroundList = res.customBackgroundList || []
+					self._startTransferWithFreshList(fileData)
+				})
+			},
+
+			_startTransferWithFreshList(fileData) {
+				let self = this;
+				let fileName = (fileData.fileName || '').toLowerCase()
+
+				let marketNames = {}
+				let marketList = self.resultList || []
+				for (let i = 0; i < marketList.length; i++) {
+					const url = marketList[i] && marketList[i].fileUrl
+					if (!url) continue
+					const segments = String(url).split('/')
+					const name = (segments[segments.length - 1] || '').toLowerCase()
+					if (name) marketNames[name] = true
+				}
+				let dialList = self.dialList || []
+				let deleteFile = null
+
+				// 先找同名文件（上传终端残留、重复上传同一表盘）
 				for (let i = 0; i < dialList.length; i++) {
-					let Item = dialList[i];
-					let fileName = (Item.name).toLowerCase();
-					for (let j = 0; j < resultList.length; j++) {
-						let JTem = resultList[j];
-						let name = JTem.fileUrl.split("/");
-						//  如此存在，那么先删除
-						if (fileName == name[name.length - 1]) {
-							console.log("fileName===>", fileName);
-							console.log("name===>", name)
-							deteleFile = Item
-							deteleState = true
+					if ((dialList[i].name || '').toLowerCase() === fileName) {
+						deleteFile = dialList[i]
+						break
+					}
+				}
+
+				// 没有同名时，删除一个市场表盘以腾出槽位（单槽设备的关键步骤）
+				if (!deleteFile) {
+					for (let i = 0; i < dialList.length; i++) {
+						if (marketNames[(dialList[i].name || '').toLowerCase()]) {
+							deleteFile = dialList[i]
+							break
 						}
 					}
 				}
 
-				console.log("deteleState===>", deteleState)
-				console.log("deteleFile===>", deteleFile)
+				console.log("待删除的旧表盘=>", deleteFile)
 
-				// 如果为真，删除，否则直接传输
-				if (deteleState) {
-					veepooJLDeleteDialManager(deteleFile, function(result) {
-						console.log("result删除表盘=>", result)
-						// 删除完成，传输数据
-						veepooJLAddDialTransferStartManager(fileData, function(result) {
-							self._handleTransferResult(result)
-							deteleState = false
-							deteleFile = {}
-						})
-					})
-				} else {
+				const doTransfer = () => {
 					veepooJLAddDialTransferStartManager(fileData, function(result) {
 						self._handleTransferResult(result)
 					})
 				}
 
+				if (!deleteFile) {
+					doTransfer()
+					retur
+				}
+
+				// 删除失败必须中止上传，避免设备创建文件失败显示 code:1
+				veepooJLDeleteDialManager(deleteFile, function(result) {
+					console.log("删除旧表盘结果=>", result)
+					if (!result || result.deteleState !== true) {
+						uni.showToast({
+							title: "删除旧表盘失败，请刷新表盘列表后重试",
+							icon: "none"
+						})
+						return
+					}
+					doTransfer()
+				})
 			},
+
 
 			// 传输回调统一处理：错误要显示出来，不能只停在控制台
 			_handleTransferResult(result) {

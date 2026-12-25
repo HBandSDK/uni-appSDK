@@ -97,37 +97,44 @@
 				_RCSPWrapperEventCallback: null
 			}
 		},
-		methods: {
-			// var	RCSPOpWatchDialCallback: OPWatchDial.OperaterEventCallbackWatchDial,
+		onLoad() {
+			this.RCSPOpWatchDialCallback = OPWatchDial.OperaterEventCallbackWatchDial
+			BleDataHandler.init();
 
-			onLoad() {
-				this.RCSPOpWatchDialCallback = OPWatchDial.OperaterEventCallbackWatchDial
-				BleDataHandler.init();
-
-				this._RCSPWrapperEventCallback = new RCSP.RCSPWrapperEventCallback()
-				this._RCSPWrapperEventCallback.onEvent = (event) => {
-					if (event.type === "onSwitchUseDevice") {
-						const connectedDeviceId = event.onSwitchUseDeviceEvent?.device?.deviceId
-						console.log(" onSwitchUseDevice111: " + connectedDeviceId);
-						// this.setData({
-						// 	connectedDeviceId: connectedDeviceId == undefined ? "" : connectedDeviceId
-						// })
-						this.connectedDeviceId = connectedDeviceId ?? ''
-						if (connectedDeviceId != undefined) {
-							setTimeout(() => {
-								console.log(
-									'==================================认证成功====================================='
-								);
-							}, 300);
-						}
+			this._RCSPWrapperEventCallback = new RCSP.RCSPWrapperEventCallback()
+			this._RCSPWrapperEventCallback.onEvent = (event) => {
+				if (event.type === "onSwitchUseDevice") {
+					const connectedDeviceId = event.onSwitchUseDeviceEvent?.device?.deviceId
+					console.log(" onSwitchUseDevice111: " + connectedDeviceId);
+					// this.setData({
+					// 	connectedDeviceId: connectedDeviceId == undefined ? "" : connectedDeviceId
+					// })
+					this.connectedDeviceId = connectedDeviceId ?? ''
+					if (connectedDeviceId != undefined) {
+						setTimeout(() => {
+							console.log(
+								'==================================认证成功====================================='
+							);
+						}, 300);
 					}
 				}
-				RCSPManager.observe(this._RCSPWrapperEventCallback)
+			}
+			RCSPManager.observe(this._RCSPWrapperEventCallback)
 
-			},
-			onUnload() {
-				RCSPOpWatchDial?.unregisterEventCallback(RCSPOpWatchDialCallback);
-			},
+		},
+		onShow() {
+			BleDataHandler.init()
+		},
+		onUnload() {
+			RCSPOpWatchDial?.unregisterEventCallback(this.RCSPOpWatchDialCallback);
+
+			if (this._RCSPWrapperEventCallback) {
+				RCSPManager.removeObserve(this._RCSPWrapperEventCallback)
+				this._RCSPWrapperEventCallback = null
+			}
+		},
+		methods: {
+			// var	RCSPOpWatchDialCallback: OPWatchDial.OperaterEventCallbackWatchDial,
 			/**
 			 * 点击事件--添加表盘
 			 */
